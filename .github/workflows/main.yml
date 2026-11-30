@@ -1,0 +1,39 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ZIP entpacken (falls nötig)
+        run: |
+          PROJECT=.
+          if [ ! -f settings.gradle.kts ]; then
+            ZIP=$(ls *.zip | head -n1)
+            unzip -o "$ZIP" -d _src
+            PROJECT=$(dirname "$(find _src -name settings.gradle.kts | head -n1)")
+          fi
+          echo "PROJECT=$PROJECT" >> $GITHUB_ENV
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --stacktrace
+        working-directory: ${{ env.PROJECT }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: APK-Extraktor
+          path: ${{ env.PROJECT }}/app/build/outputs/apk/debug/*.apk
